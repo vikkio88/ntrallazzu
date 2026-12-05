@@ -6,6 +6,7 @@ export const OPTIONS: Option = {
     default: false,
   },
   UPDATE: { opts: ["--up", "--update", "-update", "-up"], default: false },
+  PULL_REQUESTS: { opts: ["--pr", "-pr"], default: false },
   NO_OPEN: {
     opts: ["--no-open", "--noop", "-no", "-noop", "--no", "-no-open"],
     default: false,
