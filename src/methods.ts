@@ -9,6 +9,7 @@ import {
   isValidQueryParam,
   saveConfig,
   getProjectUrl,
+  getProjectPullRequestsUrl,
   getShellRcFileName,
   buildShellWrapperSnippet,
   isShellWrapperInstalled,
@@ -268,7 +269,7 @@ export async function url(config: Config, [term, ...others]: string[]) {
     l(
       `${col.cr(
         "Error:",
-      )} Could not compute url for project in "${selectedProjectFolder}", is it a github/gitlab/bitbucket/codeberg project?`,
+      )} Could not compute a url for project in "${selectedProjectFolder}", does it have a git remote configured?`,
     );
     process.exit(1);
   }
@@ -276,8 +277,30 @@ export async function url(config: Config, [term, ...others]: string[]) {
   l(`Git Url for "${col.b(selectedProjectFolder)}":`);
   l(`\n\t${col.cg(projectUrl)}\n`);
 
+  const pullRequestsUrl = opts.PULL_REQUESTS
+    ? getProjectPullRequestsUrl(selectedProjectFolder)
+    : null;
+
+  if (opts.PULL_REQUESTS) {
+    if (pullRequestsUrl) {
+      l(`Pull Requests Url for "${col.b(selectedProjectFolder)}":`);
+      l(`\n\t${col.cg(pullRequestsUrl)}\n`);
+    } else {
+      l(
+        `${col.i(
+          "This git host does not support pull requests, nothing to show for it.",
+        )}\n`,
+      );
+    }
+  }
+
+  const urlToCopy = pullRequestsUrl ?? projectUrl;
   if (!opts.NO_COPY && !config.autoCopy) {
-    l(`${col.i("url copied to clipboard!")}\n`);
-    clipboard.writeSync(projectUrl);
+    l(
+      `${col.i(
+        `${pullRequestsUrl ? "pull requests url" : "url"} copied to clipboard!`,
+      )}\n`,
+    );
+    clipboard.writeSync(urlToCopy);
   }
 }

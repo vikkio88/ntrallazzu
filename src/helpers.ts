@@ -125,26 +125,142 @@ export function folderPathToClipboard(
   }
 }
 
-const GIT_REMOTE_REGEXPS = [
-  {
-    regexp: /url = git@github\.com:(.+?)\/(.+?)\.git/,
-    base: "https://github.com",
-  },
-  {
-    regexp: /url = git@bitbucket\.org:([^/]+)\/([^/]+)\.git/,
-    base: "https://bitbucket.org",
-  },
-  {
-    regexp: /url = ssh:\/\/git@codeberg\.org\/(.+?)\/(.+?)\.git/,
-    base: "https://codeberg.org",
-  },
-  {
-    regexp: /url = git@gitlab\.com:(.+?)\/(.+?)\.git/,
-    base: "https://gitlab.com",
-  },
-];
+type KnownGitHost = {
+  base: string;
+  pullRequestsPath?: string;
+};
 
-export function getProjectUrl(projectFolder: string | null) {
+const KNOWN_GIT_HOSTS: Record<string, KnownGitHost> = {
+  "github.com": {
+    base: "https://github.com",
+    pullRequestsPath: "pulls",
+  },
+  "bitbucket.org": {
+    base: "https://bitbucket.org",
+    pullRequestsPath: "pull-requests",
+  },
+  "codeberg.org": {
+    base: "https://codeberg.org",
+    pullRequestsPath: "pulls",
+  },
+  "gitlab.com": {
+    base: "https://gitlab.com",
+    pullRequestsPath: "-/merge_requests",
+  },
+};
+
+export type ParsedGitRemote = {
+  host: string;
+  path: string;
+  scheme?: string;
+  port?: string;
+};
+
+type ResolvedGitRemote = {
+  baseUrl: string;
+  repoPath: string;
+  pullRequestsPath?: string;
+};
+
+function normalizeRepoPath(repoPath: string): string {
+  let result = repoPath.trim().replace(/^\/+/, "").replace(/\/+$/, "");
+  if (result.endsWith(".git")) {
+    result = result.slice(0, -4);
+  }
+  return result.replace(/\/+$/, "");
+}
+
+/**
+ * Parse a git remote as it appears in .git/config. Supports both the scp-like
+ * syntax (git@host:owner/repo.git) and full URLs (https://, ssh://, git://),
+ * including remotes whose host is not part of the known/allowlisted hosts.
+ */
+export function parseGitRemoteUrl(remoteUrl: string): ParsedGitRemote | null {
+  const value = remoteUrl.trim();
+  if (!value) {
+    return null;
+  }
+
+  // scp-like syntax, e.g. "git@github.com:vikkio88/ntrallazzu.git".
+  // The negative lookahead avoids matching "ssh://" / "https://".
+  const scpLike = value.match(/^(?:[^@/]+@)?([^/:]+):(?!\/\/)(.+)$/);
+  if (scpLike) {
+    const repoPath = normalizeRepoPath(scpLike[2]);
+    if (!repoPath) {
+      return null;
+    }
+    return { host: scpLike[1], path: repoPath };
+  }
+
+  // Full URLs, e.g. "ssh://git@codeberg.org/owner/repo.git" or
+  // "https://user:token@example.com:8443/owner/repo.git".
+  const withScheme = value.match(
+    /^([a-z][a-z0-9+.-]*):\/\/(?:[^@/]+@)?([^/:]+)(?::(\d+))?\/(.+)$/i,
+  );
+  if (withScheme) {
+    const repoPath = normalizeRepoPath(withScheme[4]);
+    if (!repoPath) {
+      return null;
+    }
+    return {
+      scheme: withScheme[1].toLowerCase(),
+      host: withScheme[2],
+      port: withScheme[3],
+      path: repoPath,
+    };
+  }
+
+  return null;
+}
+
+function resolveGitRemote(parsed: ParsedGitRemote): ResolvedGitRemote {
+  const known = KNOWN_GIT_HOSTS[parsed.host.toLowerCase()];
+  if (known) {
+    return {
+      baseUrl: known.base,
+      repoPath: parsed.path,
+      pullRequestsPath: known.pullRequestsPath,
+    };
+  }
+
+  // Unknown/not-allowlisted host: still try to produce a browsable url.
+  const scheme =
+    parsed.scheme && /^https?$/.test(parsed.scheme) ? parsed.scheme : "https";
+  const port = parsed.port ? `:${parsed.port}` : "";
+  return {
+    baseUrl: `${scheme}://${parsed.host}${port}`,
+    repoPath: parsed.path,
+  };
+}
+
+function getRemotes(gitConfig: string): { name: string; url: string }[] {
+  const remotes: { name: string; url: string }[] = [];
+  let currentRemote: string | null = null;
+
+  for (const rawLine of gitConfig.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    const section = line.match(/^\[remote\s+"(.+)"\]$/);
+    if (section) {
+      currentRemote = section[1];
+      continue;
+    }
+    if (line.startsWith("[")) {
+      currentRemote = null;
+      continue;
+    }
+    if (!currentRemote) {
+      continue;
+    }
+    const url = line.match(/^url\s*=\s*(.+)$/);
+    if (url) {
+      remotes.push({ name: currentRemote, url: url[1].trim() });
+    }
+  }
+
+  return remotes;
+}
+
+function findGitRemote(projectFolder: string | null): ResolvedGitRemote | null {
   if (!projectFolder) {
     return null;
   }
@@ -153,13 +269,36 @@ export function getProjectUrl(projectFolder: string | null) {
     return null;
   }
   const gitConfig = fs.readFileSync(gitConfigFile).toString();
-  for (const { regexp, base } of GIT_REMOTE_REGEXPS) {
-    const matches = gitConfig.match(regexp);
-    if (matches && matches.length >= 3) {
-      return `${base}/${matches[1]}/${matches[2]}`;
+  const remotes = getRemotes(gitConfig).sort((a, b) => {
+    if (a.name === "origin") return -1;
+    if (b.name === "origin") return 1;
+    return 0;
+  });
+
+  for (const { url } of remotes) {
+    const parsed = parseGitRemoteUrl(url);
+    if (parsed) {
+      return resolveGitRemote(parsed);
     }
   }
+
   return null;
+}
+
+export function getProjectUrl(projectFolder: string | null) {
+  const found = findGitRemote(projectFolder);
+  if (!found) {
+    return null;
+  }
+  return `${found.baseUrl}/${found.repoPath}`;
+}
+
+export function getProjectPullRequestsUrl(projectFolder: string | null) {
+  const found = findGitRemote(projectFolder);
+  if (!found || !found.pullRequestsPath) {
+    return null;
+  }
+  return `${found.baseUrl}/${found.repoPath}/${found.pullRequestsPath}`;
 }
 
 export const SHELL_WRAPPER_MARKER_START =

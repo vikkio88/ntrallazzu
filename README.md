@@ -79,14 +79,18 @@ ntrz h
         "ntrz cd" without any param will copy the folder of the last project you were working on.
         If you specify a TERM, it will open the project that closest matches that string.
     
-    . ntrz url [TERM] (--no-cp)
+    . ntrz url [TERM] (--no-cp) (--pr)
         alias: u
-        This command will print the github url of your last opened project.
+        This command will print the git url of your last opened project.
         "ntrz u" without any param will print the url of the last project you were working on.
         - This also copies to your clipboard the same url.
         If you specify a TERM, it will open the project that closest matches that string.
         - If --no-cp is specified (with or without the search term), it will not copy
             the folder to the clipboard. (alias: '-nocp', '-ncp', '--ncp')
+        - If --pr is specified, it will also print the pull/merge requests url of the
+            project (when the git host supports it) and copy that url to your clipboard.
+            If the host does not support it, only the git url is shown and copied.
+            (alias: '-pr')
 
     . ntrz r
         alias: refresh
