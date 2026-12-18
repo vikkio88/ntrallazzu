@@ -128,24 +128,33 @@ export function folderPathToClipboard(
 type KnownGitHost = {
   base: string;
   pullRequestsPath?: string;
+  pullRequestUrl?: (repoUrl: string, branch: string) => string;
 };
 
 const KNOWN_GIT_HOSTS: Record<string, KnownGitHost> = {
   "github.com": {
     base: "https://github.com",
     pullRequestsPath: "pulls",
+    pullRequestUrl: (repoUrl, branch) =>
+      `${repoUrl}/compare/${encodeURIComponent(branch)}?expand=1`,
   },
   "bitbucket.org": {
     base: "https://bitbucket.org",
     pullRequestsPath: "pull-requests",
+    pullRequestUrl: (repoUrl, branch) =>
+      `${repoUrl}/pull-requests/new?source=${encodeURIComponent(branch)}&t=1`,
   },
   "codeberg.org": {
     base: "https://codeberg.org",
     pullRequestsPath: "pulls",
+    pullRequestUrl: (repoUrl, branch) =>
+      `${repoUrl}/compare/${encodeURIComponent(branch)}`,
   },
   "gitlab.com": {
     base: "https://gitlab.com",
     pullRequestsPath: "-/merge_requests",
+    pullRequestUrl: (repoUrl, branch) =>
+      `${repoUrl}/-/merge_requests/new?merge_request%5Bsource_branch%5D=${encodeURIComponent(branch)}`,
   },
 };
 
@@ -160,6 +169,7 @@ type ResolvedGitRemote = {
   baseUrl: string;
   repoPath: string;
   pullRequestsPath?: string;
+  pullRequestUrl?: (repoUrl: string, branch: string) => string;
 };
 
 function normalizeRepoPath(repoPath: string): string {
@@ -220,6 +230,7 @@ function resolveGitRemote(parsed: ParsedGitRemote): ResolvedGitRemote {
       baseUrl: known.base,
       repoPath: parsed.path,
       pullRequestsPath: known.pullRequestsPath,
+      pullRequestUrl: known.pullRequestUrl,
     };
   }
 
@@ -299,6 +310,97 @@ export function getProjectPullRequestsUrl(projectFolder: string | null) {
     return null;
   }
   return `${found.baseUrl}/${found.repoPath}/${found.pullRequestsPath}`;
+}
+
+/**
+ * Reads the currently checked out branch name from .git/HEAD.
+ * Returns null if the project has no git folder, or HEAD is detached
+ * (not pointing at a branch).
+ */
+export function getCurrentBranch(projectFolder: string | null): string | null {
+  if (!projectFolder) {
+    return null;
+  }
+  const headFile = path.join(projectFolder, ".git", "HEAD");
+  if (!fs.existsSync(headFile)) {
+    return null;
+  }
+  const head = fs.readFileSync(headFile).toString().trim();
+  const match = head.match(/^ref:\s*refs\/heads\/(.+)$/);
+  if (!match) {
+    return null;
+  }
+  return match[1];
+}
+
+const COMMON_DEFAULT_BRANCH_NAMES = ["main", "master"];
+
+/**
+ * Figures out the repo's default branch, i.e. the one a PR/MR would
+ * normally target. Reads it from .git/refs/remotes/<remote>/HEAD when
+ * available (set by "git clone" or "git remote set-head"), otherwise
+ * returns null.
+ */
+export function getDefaultBranch(
+  projectFolder: string | null,
+  remoteName = "origin",
+): string | null {
+  if (!projectFolder) {
+    return null;
+  }
+  const remoteHeadFile = path.join(
+    projectFolder,
+    ".git",
+    "refs",
+    "remotes",
+    remoteName,
+    "HEAD",
+  );
+  if (!fs.existsSync(remoteHeadFile)) {
+    return null;
+  }
+  const content = fs.readFileSync(remoteHeadFile).toString().trim();
+  const match = content.match(
+    new RegExp(`^ref:\\s*refs/remotes/${remoteName}/(.+)$`),
+  );
+  return match ? match[1] : null;
+}
+
+/**
+ * Whether the given branch is the repo's default branch. Prefers the
+ * actual default branch (see getDefaultBranch), falling back to common
+ * default branch names ("main", "master") when it cannot be determined.
+ */
+export function isDefaultBranch(
+  branch: string | null,
+  projectFolder: string | null,
+): boolean {
+  if (!branch) {
+    return false;
+  }
+  const defaultBranch = getDefaultBranch(projectFolder);
+  if (defaultBranch) {
+    return branch === defaultBranch;
+  }
+  return COMMON_DEFAULT_BRANCH_NAMES.includes(branch);
+}
+
+/**
+ * Builds the url to open/create the pull (or merge) request for the
+ * currently checked out branch, e.g. the github "compare" url.
+ * Returns null if the git host is not known/supported, or the current
+ * branch cannot be determined.
+ */
+export function getProjectPullRequestUrl(projectFolder: string | null) {
+  const found = findGitRemote(projectFolder);
+  if (!found || !found.pullRequestUrl) {
+    return null;
+  }
+  const branch = getCurrentBranch(projectFolder);
+  if (!branch) {
+    return null;
+  }
+  return found.pullRequestUrl(`${found.baseUrl}/${found.repoPath}`, branch);
 }
 
 export const SHELL_WRAPPER_MARKER_START =

@@ -10,6 +10,9 @@ import {
   saveConfig,
   getProjectUrl,
   getProjectPullRequestsUrl,
+  getProjectPullRequestUrl,
+  getCurrentBranch,
+  isDefaultBranch,
   getShellRcFileName,
   buildShellWrapperSnippet,
   isShellWrapperInstalled,
@@ -277,9 +280,16 @@ export async function url(config: Config, [term, ...others]: string[]) {
   l(`Git Url for "${col.b(selectedProjectFolder)}":`);
   l(`\n\t${col.cg(projectUrl)}\n`);
 
-  const pullRequestsUrl = opts.PULL_REQUESTS
-    ? getProjectPullRequestsUrl(selectedProjectFolder)
+  const currentBranch = opts.PULL_REQUEST
+    ? getCurrentBranch(selectedProjectFolder)
     : null;
+  const onDefaultBranch =
+    opts.PULL_REQUEST && isDefaultBranch(currentBranch, selectedProjectFolder);
+
+  const pullRequestsUrl =
+    opts.PULL_REQUESTS || onDefaultBranch
+      ? getProjectPullRequestsUrl(selectedProjectFolder)
+      : null;
 
   if (opts.PULL_REQUESTS) {
     if (pullRequestsUrl) {
@@ -294,11 +304,53 @@ export async function url(config: Config, [term, ...others]: string[]) {
     }
   }
 
-  const urlToCopy = pullRequestsUrl ?? projectUrl;
+  const pullRequestUrl =
+    opts.PULL_REQUEST && !onDefaultBranch
+      ? getProjectPullRequestUrl(selectedProjectFolder)
+      : null;
+
+  if (opts.PULL_REQUEST) {
+    if (onDefaultBranch) {
+      l(
+        `${col.i(
+          `You are on the default branch ("${currentBranch}"), there is nothing to compare, did you mean ${col.b(
+            "--prs",
+          )}?`,
+        )}\n`,
+      );
+      if (pullRequestsUrl) {
+        l(`Pull Requests Url for "${col.b(selectedProjectFolder)}":`);
+        l(`\n\t${col.cg(pullRequestsUrl)}\n`);
+      } else {
+        l(
+          `${col.i(
+            "This git host does not support pull requests, nothing to show for it.",
+          )}\n`,
+        );
+      }
+    } else if (pullRequestUrl) {
+      l(`Pull Request Url for "${col.b(selectedProjectFolder)}":`);
+      l(`\n\t${col.cg(pullRequestUrl)}\n`);
+    } else {
+      l(
+        `${col.i(
+          "Could not compute a pull request url (unsupported git host, or could not detect the current branch).",
+        )}\n`,
+      );
+    }
+  }
+
+  const urlToCopy = pullRequestUrl ?? pullRequestsUrl ?? projectUrl;
   if (!opts.NO_COPY && !config.autoCopy) {
     l(
       `${col.i(
-        `${pullRequestsUrl ? "pull requests url" : "url"} copied to clipboard!`,
+        `${
+          pullRequestUrl
+            ? "pull request url"
+            : pullRequestsUrl
+              ? "pull requests url"
+              : "url"
+        } copied to clipboard!`,
       )}\n`,
     );
     clipboard.writeSync(urlToCopy);

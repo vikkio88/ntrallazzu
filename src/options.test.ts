@@ -5,6 +5,7 @@ const DEFAULTS = {
   NO_COPY: false,
   UPDATE: false,
   PULL_REQUESTS: false,
+  PULL_REQUEST: false,
   NO_OPEN: false,
   RAW: false,
 };
@@ -12,6 +13,7 @@ const DEFAULTS = {
 describe("isParam", () => {
   test("detects long options", () => {
     expect(isParam("--pr")).toBe(true);
+    expect(isParam("--prs")).toBe(true);
     expect(isParam("--no-cp")).toBe(true);
     expect(isParam("--raw")).toBe(true);
   });
@@ -64,6 +66,15 @@ describe("parseOptions", () => {
     }
   });
 
+  test("parses every PULL_REQUEST alias", () => {
+    for (const alias of OPTIONS.PULL_REQUEST.opts) {
+      expect(parseOptions([alias])).toEqual({
+        ...DEFAULTS,
+        PULL_REQUEST: true,
+      });
+    }
+  });
+
   test("parses every NO_OPEN alias", () => {
     for (const alias of OPTIONS.NO_OPEN.opts) {
       expect(parseOptions([alias])).toEqual({ ...DEFAULTS, NO_OPEN: true });
@@ -79,7 +90,7 @@ describe("parseOptions", () => {
   test("parses multiple options at once", () => {
     expect(parseOptions(["--pr", "--no-cp", "--raw"])).toEqual({
       ...DEFAULTS,
-      PULL_REQUESTS: true,
+      PULL_REQUEST: true,
       NO_COPY: true,
       RAW: true,
     });
@@ -88,7 +99,7 @@ describe("parseOptions", () => {
   test("ignores search terms mixed with options", () => {
     expect(parseOptions(["webstore", "--pr", "api"])).toEqual({
       ...DEFAULTS,
-      PULL_REQUESTS: true,
+      PULL_REQUEST: true,
     });
   });
 
@@ -113,7 +124,8 @@ describe("parseOptions", () => {
   test("has options for every documented flag", () => {
     expect(OPTIONS.NO_COPY.opts).toContain("--no-cp");
     expect(OPTIONS.UPDATE.opts).toContain("--update");
-    expect(OPTIONS.PULL_REQUESTS.opts).toContain("--pr");
+    expect(OPTIONS.PULL_REQUESTS.opts).toContain("--prs");
+    expect(OPTIONS.PULL_REQUEST.opts).toContain("--pr");
     expect(OPTIONS.NO_OPEN.opts).toContain("--no-open");
     expect(OPTIONS.RAW.opts).toContain("--raw");
   });

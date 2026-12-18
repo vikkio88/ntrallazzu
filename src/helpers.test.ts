@@ -9,7 +9,11 @@ import {
   buildShellWrapperSnippet,
   folderPathToClipboard,
   getConfigFileName,
+  getCurrentBranch,
+  getDefaultBranch,
+  isDefaultBranch,
   getProjectPullRequestsUrl,
+  getProjectPullRequestUrl,
   getProjectUrl,
   getShellRcFileName,
   isShellWrapperInstalled,
@@ -38,6 +42,26 @@ function makeFakeRepo(gitConfig: string): string {
 
 function makeRepoWithRemote(remoteUrl: string, remoteName = "origin"): string {
   return makeFakeRepo(`[remote "${remoteName}"]\n\turl = ${remoteUrl}\n`);
+}
+
+function setBranch(repoDir: string, branch: string) {
+  fs.writeFileSync(
+    path.join(repoDir, ".git", "HEAD"),
+    `ref: refs/heads/${branch}\n`,
+  );
+}
+
+function setRemoteDefaultBranch(
+  repoDir: string,
+  branch: string,
+  remoteName = "origin",
+) {
+  const remoteDir = path.join(repoDir, ".git", "refs", "remotes", remoteName);
+  fs.mkdirSync(remoteDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(remoteDir, "HEAD"),
+    `ref: refs/remotes/${remoteName}/${branch}\n`,
+  );
 }
 
 function captureStderr(fn: () => void): string[] {
@@ -367,6 +391,130 @@ describe("getProjectPullRequestsUrl", () => {
 
   test("returns null when there is no remote", () => {
     expect(getProjectPullRequestsUrl(makeTempDir())).toBe(null);
+  });
+});
+
+describe("getCurrentBranch", () => {
+  test("returns the branch name from .git/HEAD", () => {
+    const dir = makeRepoWithRemote("git@github.com:owner/repo.git");
+    setBranch(dir, "feature/subs-1095-french-translation-of-the-my-account");
+    expect(getCurrentBranch(dir)).toBe(
+      "feature/subs-1095-french-translation-of-the-my-account",
+    );
+  });
+
+  test("returns null for a detached HEAD", () => {
+    const dir = makeRepoWithRemote("git@github.com:owner/repo.git");
+    fs.writeFileSync(
+      path.join(dir, ".git", "HEAD"),
+      "d34db33fd34db33fd34db33fd34db33fd34db33f\n",
+    );
+    expect(getCurrentBranch(dir)).toBe(null);
+  });
+
+  test("returns null when there is no .git/HEAD", () => {
+    expect(getCurrentBranch(makeTempDir())).toBe(null);
+  });
+
+  test("returns null for a null project folder", () => {
+    expect(getCurrentBranch(null)).toBe(null);
+  });
+});
+
+describe("getDefaultBranch", () => {
+  test("reads the default branch from .git/refs/remotes/origin/HEAD", () => {
+    const dir = makeRepoWithRemote("git@github.com:owner/repo.git");
+    setRemoteDefaultBranch(dir, "main");
+    expect(getDefaultBranch(dir)).toBe("main");
+  });
+
+  test("supports a custom remote name", () => {
+    const dir = makeRepoWithRemote("git@github.com:owner/repo.git");
+    setRemoteDefaultBranch(dir, "develop", "upstream");
+    expect(getDefaultBranch(dir, "upstream")).toBe("develop");
+  });
+
+  test("returns null when there is no remote HEAD file", () => {
+    const dir = makeRepoWithRemote("git@github.com:owner/repo.git");
+    expect(getDefaultBranch(dir)).toBe(null);
+  });
+
+  test("returns null for a null project folder", () => {
+    expect(getDefaultBranch(null)).toBe(null);
+  });
+});
+
+describe("isDefaultBranch", () => {
+  test("uses the known default branch when available", () => {
+    const dir = makeRepoWithRemote("git@github.com:owner/repo.git");
+    setRemoteDefaultBranch(dir, "develop");
+    expect(isDefaultBranch("develop", dir)).toBe(true);
+    expect(isDefaultBranch("main", dir)).toBe(false);
+  });
+
+  test("falls back to common default branch names when unknown", () => {
+    const dir = makeRepoWithRemote("git@github.com:owner/repo.git");
+    expect(isDefaultBranch("main", dir)).toBe(true);
+    expect(isDefaultBranch("master", dir)).toBe(true);
+    expect(isDefaultBranch("feature/x", dir)).toBe(false);
+  });
+
+  test("returns false for a null branch", () => {
+    const dir = makeRepoWithRemote("git@github.com:owner/repo.git");
+    expect(isDefaultBranch(null, dir)).toBe(false);
+  });
+});
+
+describe("getProjectPullRequestUrl", () => {
+  test("builds the github compare url for the current branch", () => {
+    const dir = makeRepoWithRemote("git@github.com:owner/repo.git");
+    setBranch(dir, "feature/subs-1095-french-translation-of-the-my-account");
+    expect(getProjectPullRequestUrl(dir)).toBe(
+      "https://github.com/owner/repo/compare/feature%2Fsubs-1095-french-translation-of-the-my-account?expand=1",
+    );
+  });
+
+  test("builds the gitlab merge request url for the current branch", () => {
+    const dir = makeRepoWithRemote("git@gitlab.com:owner/repo.git");
+    setBranch(dir, "my-branch");
+    expect(getProjectPullRequestUrl(dir)).toBe(
+      "https://gitlab.com/owner/repo/-/merge_requests/new?merge_request%5Bsource_branch%5D=my-branch",
+    );
+  });
+
+  test("builds the bitbucket pull request url for the current branch", () => {
+    const dir = makeRepoWithRemote("git@bitbucket.org:owner/repo.git");
+    setBranch(dir, "my-branch");
+    expect(getProjectPullRequestUrl(dir)).toBe(
+      "https://bitbucket.org/owner/repo/pull-requests/new?source=my-branch&t=1",
+    );
+  });
+
+  test("builds the codeberg compare url for the current branch", () => {
+    const dir = makeRepoWithRemote("ssh://git@codeberg.org/owner/repo.git");
+    setBranch(dir, "my-branch");
+    expect(getProjectPullRequestUrl(dir)).toBe(
+      "https://codeberg.org/owner/repo/compare/my-branch",
+    );
+  });
+
+  test("returns null for hosts that do not support pull requests", () => {
+    const dir = makeRepoWithRemote("git@git.example.com:team/project.git");
+    setBranch(dir, "my-branch");
+    expect(getProjectPullRequestUrl(dir)).toBe(null);
+  });
+
+  test("returns null when the current branch cannot be determined", () => {
+    const dir = makeRepoWithRemote("git@github.com:owner/repo.git");
+    expect(getProjectPullRequestUrl(dir)).toBe(null);
+  });
+
+  test("returns null when there is no remote", () => {
+    expect(getProjectPullRequestUrl(makeTempDir())).toBe(null);
+  });
+
+  test("returns null for a null project folder", () => {
+    expect(getProjectPullRequestUrl(null)).toBe(null);
   });
 });
 
