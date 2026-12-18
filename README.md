@@ -79,7 +79,7 @@ ntrz h
         "ntrz cd" without any param will copy the folder of the last project you were working on.
         If you specify a TERM, it will open the project that closest matches that string.
     
-    . ntrz url [TERM] (--no-cp) (--pr)
+    . ntrz url [TERM] (--no-cp) (--pr) (--prs)
         alias: u
         This command will print the git url of your last opened project.
         "ntrz u" without any param will print the url of the last project you were working on.
@@ -87,10 +87,18 @@ ntrz h
         If you specify a TERM, it will open the project that closest matches that string.
         - If --no-cp is specified (with or without the search term), it will not copy
             the folder to the clipboard. (alias: '-nocp', '-ncp', '--ncp')
-        - If --pr is specified, it will also print the pull/merge requests url of the
+        - If --pr is specified, it will also print the pull/merge request url for the
+            currently checked out branch (e.g. a github "compare" url to open/create a
+            PR for that branch) and copy it to your clipboard.
+            If the host is not supported, or the current branch cannot be detected,
+            only the git url is shown and copied. (alias: '-pr')
+            If you are on the repo's default branch (e.g. main/master), there is
+            nothing to compare, so it falls back to showing the pull requests list
+            url instead (same as --prs) with a hint that you may have meant --prs.
+        - If --prs is specified, it will also print the pull/merge requests list url of the
             project (when the git host supports it) and copy that url to your clipboard.
             If the host does not support it, only the git url is shown and copied.
-            (alias: '-pr')
+            (alias: '-prs')
 
     . ntrz r
         alias: refresh

@@ -33,6 +33,26 @@ function makeRepoWithRemote(remoteUrl: string): string {
   return dir;
 }
 
+function setBranch(repoDir: string, branch: string) {
+  fs.writeFileSync(
+    path.join(repoDir, ".git", "HEAD"),
+    `ref: refs/heads/${branch}\n`,
+  );
+}
+
+function setRemoteDefaultBranch(
+  repoDir: string,
+  branch: string,
+  remoteName = "origin",
+) {
+  const remoteDir = path.join(repoDir, ".git", "refs", "remotes", remoteName);
+  fs.mkdirSync(remoteDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(remoteDir, "HEAD"),
+    `ref: refs/remotes/${remoteName}/${branch}\n`,
+  );
+}
+
 function baseConfig(overrides: Partial<Config> = {}): Config {
   return {
     codefolders: ["/code"],
@@ -266,20 +286,20 @@ describe("url", () => {
     expect(text).not.toContain("/pulls");
   });
 
-  test("prints the pull requests url with --pr", async () => {
+  test("prints the pull requests url with --prs", async () => {
     const dir = makeRepoWithRemote("git@github.com:owner/repo.git");
     const { text } = await captureAll(() =>
-      url(baseConfig({ last: dir, autoCopy: true }), ["--pr"]),
+      url(baseConfig({ last: dir, autoCopy: true }), ["--prs"]),
     );
     expect(text).toContain("Git Url");
     expect(text).toContain("Pull Requests Url");
     expect(text).toContain("https://github.com/owner/repo/pulls");
   });
 
-  test("supports the -pr alias", async () => {
+  test("supports the -prs alias", async () => {
     const dir = makeRepoWithRemote("git@gitlab.com:owner/repo.git");
     const { text } = await captureAll(() =>
-      url(baseConfig({ last: dir, autoCopy: true }), ["-pr"]),
+      url(baseConfig({ last: dir, autoCopy: true }), ["-prs"]),
     );
     expect(text).toContain("https://gitlab.com/owner/repo/-/merge_requests");
   });
@@ -287,7 +307,7 @@ describe("url", () => {
   test("shows both urls for a known host", async () => {
     const dir = makeRepoWithRemote("git@bitbucket.org:owner/repo.git");
     const { text } = await captureAll(() =>
-      url(baseConfig({ last: dir, autoCopy: true }), ["--pr"]),
+      url(baseConfig({ last: dir, autoCopy: true }), ["--prs"]),
     );
     expect(text).toContain("https://bitbucket.org/owner/repo");
     expect(text).toContain("https://bitbucket.org/owner/repo/pull-requests");
@@ -296,11 +316,78 @@ describe("url", () => {
   test("still prints the repo url for an unknown host and says PR is unsupported", async () => {
     const dir = makeRepoWithRemote("git@git.example.com:team/project.git");
     const { text } = await captureAll(() =>
-      url(baseConfig({ last: dir, autoCopy: true }), ["--pr"]),
+      url(baseConfig({ last: dir, autoCopy: true }), ["--prs"]),
     );
     expect(text).toContain("https://git.example.com/team/project");
     expect(text).toContain("does not support pull requests");
     expect(text).not.toContain("/pulls");
+  });
+
+  test("prints the pull request (compare) url for the current branch with --pr", async () => {
+    const dir = makeRepoWithRemote("git@github.com:owner/repo.git");
+    setBranch(dir, "feature/subs-1095-french-translation-of-the-my-account");
+    const { text } = await captureAll(() =>
+      url(baseConfig({ last: dir, autoCopy: true }), ["--pr"]),
+    );
+    expect(text).toContain("Git Url");
+    expect(text).toContain("Pull Request Url");
+    expect(text).toContain(
+      "https://github.com/owner/repo/compare/feature%2Fsubs-1095-french-translation-of-the-my-account?expand=1",
+    );
+  });
+
+  test("supports the -pr alias", async () => {
+    const dir = makeRepoWithRemote("git@gitlab.com:owner/repo.git");
+    setBranch(dir, "my-branch");
+    const { text } = await captureAll(() =>
+      url(baseConfig({ last: dir, autoCopy: true }), ["-pr"]),
+    );
+    expect(text).toContain(
+      "https://gitlab.com/owner/repo/-/merge_requests/new?merge_request%5Bsource_branch%5D=my-branch",
+    );
+  });
+
+  test("warns when --pr cannot determine the current branch", async () => {
+    const dir = makeRepoWithRemote("git@github.com:owner/repo.git");
+    const { text } = await captureAll(() =>
+      url(baseConfig({ last: dir, autoCopy: true }), ["--pr"]),
+    );
+    expect(text).toContain("https://github.com/owner/repo");
+    expect(text).toContain("Could not compute a pull request url");
+  });
+
+  test("warns when --pr is used on an unsupported host", async () => {
+    const dir = makeRepoWithRemote("git@git.example.com:team/project.git");
+    setBranch(dir, "my-branch");
+    const { text } = await captureAll(() =>
+      url(baseConfig({ last: dir, autoCopy: true }), ["--pr"]),
+    );
+    expect(text).toContain("https://git.example.com/team/project");
+    expect(text).toContain("Could not compute a pull request url");
+  });
+
+  test("falls back to the pull requests list url when --pr is used on the default branch", async () => {
+    const dir = makeRepoWithRemote("git@github.com:owner/repo.git");
+    setBranch(dir, "main");
+    setRemoteDefaultBranch(dir, "main");
+    const { text } = await captureAll(() =>
+      url(baseConfig({ last: dir, autoCopy: true }), ["--pr"]),
+    );
+    expect(text).toContain("default branch");
+    expect(text).toContain("--prs");
+    expect(text).toContain("Pull Requests Url");
+    expect(text).toContain("https://github.com/owner/repo/pulls");
+    expect(text).not.toContain("/compare/");
+  });
+
+  test("falls back to common default branch names when the remote default branch is unknown", async () => {
+    const dir = makeRepoWithRemote("git@github.com:owner/repo.git");
+    setBranch(dir, "master");
+    const { text } = await captureAll(() =>
+      url(baseConfig({ last: dir, autoCopy: true }), ["--pr"]),
+    );
+    expect(text).toContain("default branch");
+    expect(text).toContain("https://github.com/owner/repo/pulls");
   });
 
   test("errors when the project has no git remote", async () => {
