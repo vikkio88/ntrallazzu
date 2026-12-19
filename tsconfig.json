@@ -9,15 +9,19 @@
     "strict": false,
     "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true,
     "declaration": true,
     "strictNullChecks": true,
     "resolveJsonModule": true,
     "sourceMap": true,
-    "baseUrl": ".",
+    "types": [
+      "bun",
+      "node"
+    ],
     "paths": {
       "*": [
-        "*",
-        "src/*",
+        "./*",
+        "./src/*",
       ]
     },
   },
