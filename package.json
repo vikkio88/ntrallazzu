@@ -12,10 +12,11 @@
     "cli"
   ],
   "scripts": {
-    "build": "bun run bun.build.ts",
+    "compile": "bun run bun.build.ts",
     "start": "bun index.ts",
-    "prepublishOnly": "bun run build",
-    "test": "bun test"
+    "prepublishOnly": "bun compile",
+    "test": "bun test",
+    "check": "bun check"
   },
   "author": "Vincenzo Ciaccio <vincenzo.ciaccio@gmail.com>",
   "license": "MIT",
