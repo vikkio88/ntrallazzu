@@ -72,7 +72,7 @@ describe("main - '.' current folder dispatch", () => {
     }
   }
 
-  function setup() {
+  function setup(overrides: Record<string, unknown> = {}) {
     fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), "ntrz-home-"));
     const config = {
       codefolders: ["/code"],
@@ -81,10 +81,17 @@ describe("main - '.' current folder dispatch", () => {
       lastRefreshed: new Date(),
       last: null,
       autoCopy: false,
+      ...overrides,
     };
     fs.writeFileSync(
       path.join(fakeHome, ".ntr_rc"),
       JSON.stringify(config, null, 2),
+    );
+  }
+
+  function readConfigFile(): any {
+    return JSON.parse(
+      fs.readFileSync(path.join(fakeHome, ".ntr_rc")).toString(),
     );
   }
 
@@ -114,6 +121,26 @@ describe("main - '.' current folder dispatch", () => {
     }
   });
 
+  test("does not change the last opened project when using '.'", async () => {
+    const repoDir = fs.mkdtempSync(path.join(os.tmpdir(), "ntrz-cwd-repo-"));
+    fs.mkdirSync(path.join(repoDir, ".git"));
+    fs.writeFileSync(
+      path.join(repoDir, ".git", "config"),
+      "[remote \"origin\"]\n\turl = git@github.com:owner/repo.git\n",
+    );
+    process.chdir(repoDir);
+
+    try {
+      setup({ last: "/some/previous/project" });
+      await withFakeHome(() =>
+        captureStderr(() => runExpectingExit(() => main([".", "u"]))),
+      );
+      expect(readConfigFile().last).toBe("/some/previous/project");
+    } finally {
+      fs.rmSync(repoDir, { recursive: true, force: true });
+    }
+  });
+
   test("errors when the method does not support '.'", async () => {
     const repoDir = fs.mkdtempSync(path.join(os.tmpdir(), "ntrz-cwd-repo-"));
     fs.mkdirSync(path.join(repoDir, ".git"));
@@ -130,6 +157,28 @@ describe("main - '.' current folder dispatch", () => {
       const text = stripAnsi(logs.join("\n"));
       expect(code).toBe(1);
       expect(text).toContain("is not supported");
+    } finally {
+      fs.rmSync(repoDir, { recursive: true, force: true });
+    }
+  });
+
+  test("errors when 'cd' is used with '.' (not supported)", async () => {
+    const repoDir = fs.mkdtempSync(path.join(os.tmpdir(), "ntrz-cwd-repo-"));
+    fs.mkdirSync(path.join(repoDir, ".git"));
+    process.chdir(repoDir);
+
+    try {
+      setup();
+      let code: number | undefined;
+      const logs = await withFakeHome(() =>
+        captureStderr(async () => {
+          code = await runExpectingExit(() => main([".", "cd"]));
+        }),
+      );
+      const text = stripAnsi(logs.join("\n"));
+      expect(code).toBe(1);
+      expect(text).toContain("is not supported");
+      expect(text).toContain("ntrz . cd");
     } finally {
       fs.rmSync(repoDir, { recursive: true, force: true });
     }

@@ -22,6 +22,18 @@ export function isParam(value: string): boolean {
   return Boolean(value) && (value.startsWith(`--`) || value.startsWith("-"));
 }
 
+export const CURRENT_FOLDER_FLAG = ".";
+
+export function extractCurrentFolderFlag(args: string[]): {
+  useCurrentFolder: boolean;
+  args: string[];
+} {
+  if (args[0] === CURRENT_FOLDER_FLAG) {
+    return { useCurrentFolder: true, args: args.slice(1) };
+  }
+  return { useCurrentFolder: false, args };
+}
+
 export function parseOptions(
   args: string[],
   allowed = OPTIONS

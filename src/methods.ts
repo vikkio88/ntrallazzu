@@ -156,13 +156,14 @@ export async function open(
   cproc.exec(`${config.editor} ${selectedProjectFolder}/`);
 }
 
-export async function cd(config: Config, args: string[], cwdFolder?: string) {
+export async function cd(config: Config, args: string[]) {
   const opts = parseOptions(args, { RAW: OPTIONS.RAW });
   const term = args.find((arg) => !isParam(arg));
   const searchOpts = { term: term };
-  const selectedProjectFolder = cwdFolder
-    ? cwdFolder
-    : await findProjectFolderFromArgs(config, searchOpts);
+  const selectedProjectFolder = await findProjectFolderFromArgs(
+    config,
+    searchOpts,
+  );
   if (!Boolean(selectedProjectFolder)) {
     if (opts.RAW) process.exit(1);
     l(
