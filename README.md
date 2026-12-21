@@ -4,8 +4,6 @@ A cli utility to manage sideprojects, `'ntrallazzu (intrallazzu)` is the sicilia
 
 This project is written in Typescript just because why not.
 
-![render1690312286438](https://github.com/vikkio88/ntrallazzu/assets/248805/8e1a7c71-1054-479a-a6d7-da87f0029f09)
-
 ```
 npm i -g ntrallazzu
 ```
