@@ -100,6 +100,14 @@ ntrz h
             If the host does not support it, only the git url is shown and copied.
             (alias: '-prs')
 
+    . ntrz . <method>
+        Runs "o/open", "cd" or "url/u" against the current folder instead of
+        looking up a project from the list (the current folder must contain
+        a ".git" folder).
+        Example: ntrz . u --pr prints/copies the PR url for the git repo in
+        the folder you are currently in.
+        Any other method (e.g. "l", "r", "rm"...) is not supported with ".".
+
     . ntrz r
         alias: refresh
         This command will refresh the list.

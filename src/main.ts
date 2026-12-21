@@ -1,5 +1,6 @@
 import { printHelp } from "./help.js";
 import { isInit, init, readConfig } from "./init.js";
+import { isGitProjectFolder, l } from "./helpers.js";
 import {
   list,
   refresh,
@@ -72,6 +73,14 @@ const VALID_ARGS = {
   install: METHODS.INSTALL,
 };
 
+// Methods that can run against the current working directory (via "ntrz . <method>")
+// instead of looking up a project from the configured list.
+const CWD_SUPPORTED_METHODS = new Set([
+  METHODS.OPEN,
+  METHODS.CHANGE_DIRECTORY,
+  METHODS.URL,
+]);
+
 export async function main(args: string[]) {
   if (Array.isArray(args) && args.length < 1) {
     printHelp();
@@ -90,13 +99,41 @@ export async function main(args: string[]) {
 
   const config = readConfig();
 
+  let useCurrentFolder = false;
+  if (args[0] === ".") {
+    useCurrentFolder = true;
+    args = args.slice(1);
+  }
+
   if (!Object.keys(VALID_ARGS).includes(args[0])) {
     printHelp();
     return;
   }
 
-  if (Boolean(VALID_ARGS[args[0]])) {
-    await VALID_ARGS[args[0]].func(config, args.slice(1));
+  const method = VALID_ARGS[args[0]];
+
+  if (useCurrentFolder) {
+    if (!CWD_SUPPORTED_METHODS.has(method)) {
+      l(
+        `Error: "ntrz . ${args[0]}" is not supported, only o/open, cd and url/u can run on the current folder.`,
+      );
+      process.exit(1);
+    }
+
+    const cwd = process.cwd();
+    if (!isGitProjectFolder(cwd)) {
+      l(
+        `Error: current folder "${cwd}" does not look like a git project (no .git folder found).`,
+      );
+      process.exit(1);
+    }
+
+    await method.func(config, args.slice(1), cwd);
+    process.exit(0);
+  }
+
+  if (Boolean(method)) {
+    await method.func(config, args.slice(1));
     process.exit(0);
   }
 

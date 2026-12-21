@@ -273,6 +273,14 @@ describe("cd", () => {
     expect(code).toBe(1);
     expect(text).toContain('No projects found with search term "nope"');
   });
+
+  test("uses the given cwdFolder directly without searching the project list", async () => {
+    const dir = makeTempDir("ntrz-project-");
+    const { output } = await captureAll(() =>
+      cd(baseConfig(), ["--raw"], dir),
+    );
+    expect(output.join("\n")).toContain(`${dir}/`);
+  });
 });
 
 describe("url", () => {
@@ -410,6 +418,14 @@ describe("url", () => {
     expect(code).toBe(1);
     expect(text).toContain("Need an index or a search term");
   });
+
+  test("uses the given cwdFolder directly without searching the project list", async () => {
+    const dir = makeRepoWithRemote("git@github.com:owner/repo.git");
+    const { text } = await captureAll(() =>
+      url(baseConfig({ autoCopy: true }), [], dir),
+    );
+    expect(text).toContain("https://github.com/owner/repo");
+  });
 });
 
 describe("open", () => {
@@ -443,6 +459,14 @@ describe("open", () => {
     });
     expect(code).toBe(1);
     expect(text).toContain('No projects found with search term "nope"');
+  });
+
+  test("uses the given cwdFolder directly without searching the project list", async () => {
+    const dir = makeTempDir("ntrz-project-");
+    const { text } = await captureAll(() =>
+      open(baseConfig({ autoCopy: true, editor: "true" }), [], dir),
+    );
+    expect(text).toContain(dir);
   });
 });
 
