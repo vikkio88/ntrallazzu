@@ -4,8 +4,6 @@ A cli utility to manage sideprojects, `'ntrallazzu (intrallazzu)` is the sicilia
 
 This project is written in Typescript just because why not.
 
-![render1690312286438](https://github.com/vikkio88/ntrallazzu/assets/248805/8e1a7c71-1054-479a-a6d7-da87f0029f09)
-
 ```
 npm i -g ntrallazzu
 ```
@@ -42,6 +40,13 @@ copying it to the clipboard), run the installer once (works for zsh and bash):
 ntrz install
 ```
 then restart your terminal (or `source ~/.zshrc` / `source ~/.bashrc`).
+
+if you are already inside the project's folder, you can run `o/open` or `url/u` against it directly
+with `ntrz .`, instead of looking it up from the list
+```
+ntrz . u --pr
+```
+this will print/copy the pull request url for the git repo in the folder you are currently in.
 
 
 for more info examples
@@ -118,6 +123,14 @@ ntrz h
     . ntrz i
         alias: info
         Will print config info.
+
+    . ntrz . <method>
+        Runs "o/open" or "url/u" against the current folder instead of
+        looking up a project from the list (the current folder must contain
+        a ".git" folder).
+        Example: ntrz . u --pr prints/copies the PR url for the git repo in
+        the folder you are currently in.
+        Any other method (e.g. "cd", "l", "r", "rm"...) is not supported with ".".
 
     . ntrz install
         Will append a shell wrapper function to your ~/.zshrc (zsh) or ~/.bashrc (bash)

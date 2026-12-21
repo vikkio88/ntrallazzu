@@ -111,13 +111,17 @@ export function refresh(config: Config) {
   saveConfig(newConfig);
 }
 
-export async function open(config: Config, [term, ...others]: string[]) {
-  const opts = parseOptions([term, ...others]);
+export async function open(
+  config: Config,
+  args: string[],
+  cwdFolder?: string,
+) {
+  const [term] = args;
+  const opts = parseOptions(args);
   const searchOpts = { term: isParam(term) ? null : term };
-  const selectedProjectFolder = await findProjectFolderFromArgs(
-    config,
-    searchOpts,
-  );
+  const selectedProjectFolder = cwdFolder
+    ? cwdFolder
+    : await findProjectFolderFromArgs(config, searchOpts);
 
   if (!Boolean(selectedProjectFolder)) {
     l(
@@ -251,13 +255,17 @@ export function info(config: Config) {
   );
 }
 
-export async function url(config: Config, [term, ...others]: string[]) {
-  const opts = parseOptions([term, ...others]);
+export async function url(
+  config: Config,
+  args: string[],
+  cwdFolder?: string,
+) {
+  const [term] = args;
+  const opts = parseOptions(args);
   const searchOpts = { term: isParam(term) ? null : term };
-  const selectedProjectFolder = await findProjectFolderFromArgs(
-    config,
-    searchOpts,
-  );
+  const selectedProjectFolder = cwdFolder
+    ? cwdFolder
+    : await findProjectFolderFromArgs(config, searchOpts);
   if (!Boolean(selectedProjectFolder)) {
     l(
       Boolean(term)

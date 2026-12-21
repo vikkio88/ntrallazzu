@@ -440,6 +440,10 @@ export function isShellWrapperInstalled(content: string): boolean {
   return content.includes(SHELL_WRAPPER_MARKER_START);
 }
 
+export function isGitProjectFolder(folder: string): boolean {
+  return Boolean(folder) && fs.existsSync(path.join(folder, ".git"));
+}
+
 export function isValidQueryParam(option: string): boolean {
   return ["q", "query"].includes(option);
 }

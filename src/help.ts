@@ -77,6 +77,14 @@ export function printHelp() {
         alias: info
         Will print config info.
 
+    ${col.b(". ntrz . <method>")}
+        Runs "o/open" or "url/u" against the current folder instead of
+        looking up a project from the list (the current folder must contain
+        a ".git" folder).
+        Example: ${col.i("ntrz . u --pr")} prints/copies the PR url for the
+        git repo in the folder you are currently in.
+        Any other method (e.g. "cd", "l", "r", "rm"...) is not supported with ".".
+
     ${col.b(". ntrz install")}
         Will append a shell wrapper function to your ~/.zshrc (zsh) or ~/.bashrc (bash)
         so that "ntrz cd [TERM]" actually changes the directory of your current shell,

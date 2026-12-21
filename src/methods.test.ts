@@ -410,6 +410,24 @@ describe("url", () => {
     expect(code).toBe(1);
     expect(text).toContain("Need an index or a search term");
   });
+
+  test("uses the given cwdFolder directly without searching the project list", async () => {
+    const dir = makeRepoWithRemote("git@github.com:owner/repo.git");
+    const { text } = await captureAll(() =>
+      url(baseConfig({ autoCopy: true }), [], dir),
+    );
+    expect(text).toContain("https://github.com/owner/repo");
+  });
+
+  test("does not change config.last when using a cwdFolder", async () => {
+    const dir = makeRepoWithRemote("git@github.com:owner/repo.git");
+    const config = baseConfig({
+      autoCopy: true,
+      last: "/some/previous/project",
+    });
+    await captureAll(() => url(config, [], dir));
+    expect(config.last).toBe("/some/previous/project");
+  });
 });
 
 describe("open", () => {
@@ -443,6 +461,25 @@ describe("open", () => {
     });
     expect(code).toBe(1);
     expect(text).toContain('No projects found with search term "nope"');
+  });
+
+  test("uses the given cwdFolder directly without searching the project list", async () => {
+    const dir = makeTempDir("ntrz-project-");
+    const { text } = await captureAll(() =>
+      open(baseConfig({ autoCopy: true, editor: "true" }), [], dir),
+    );
+    expect(text).toContain(dir);
+  });
+
+  test("does not change config.last when using a cwdFolder", async () => {
+    const dir = makeTempDir("ntrz-project-");
+    const config = baseConfig({
+      autoCopy: true,
+      editor: "true",
+      last: "/some/previous/project",
+    });
+    await captureAll(() => open(config, [], dir));
+    expect(config.last).toBe("/some/previous/project");
   });
 });
 
